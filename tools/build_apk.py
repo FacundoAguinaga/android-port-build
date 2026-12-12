@@ -61,6 +61,7 @@ LICENSE_TITLES = {
     "adrenotools.BSD-2-Clause.txt": "adrenotools.txt",
     "linkernsbypass.BSD-2-Clause.txt": "linkernsbypass.txt",
     "Mesa-license.rst": "Mesa Turnip.txt",
+    "NOTICE": "LLVM libc++ (Android NDK).txt",
 }
 # Generic file names of a component's own folder (reference/<folder>/<name>).
 FOLDER_LICENSE_TITLES = {
@@ -155,7 +156,7 @@ def main():
                         "manifest's); versionCode follows from it")
     parser.add_argument("--host64", action="store_true",
                         help="A 64-bit game: package build/android/lib<library>.so made by tools/build_android64.py with "
-                             "the DXVK bridge library and libc++ (no native audio or Turnip yet)")
+                             "the DXVK bridge library, libc++ and, when built, the Turnip driver")
     args = parser.parse_args()
     strip = port.llvm_bin() / "llvm-strip.exe"
     tools = port.build_tools()
@@ -182,7 +183,20 @@ def main():
             if not path.is_file():
                 parser.error(f"missing {path}: python ext/android-port-native-libs/tools/build_dxvk.py")
         pinned = {path: sha(path) for path in runtime.values()}
-        licenses = [path for path in (port.NATIVE / "reference/dxvk/LICENSE",) if path.is_file()]
+        # Everything the 64-bit APK carries: DXVK and its MinGW headers, the Turnip runtime and its helpers, the
+        # statically linked vkd3d-shader, and the NDK's libc++ shared runtime.
+        licenses = [path for path in (port.NATIVE / "reference/dxvk/LICENSE",
+                                      port.NATIVE / "reference/dxvk/include/native/directx/COPYING.MinGW-w64.txt")
+                    if path.is_file()]
+        turnip = json.loads((port.NATIVE / "build/turnip-runtime/build-receipt.json").read_text())
+        licenses += [port.NATIVE / item["path"] for item in turnip.get("licenses", [])
+                     if (port.NATIVE / item["path"]).is_file()]
+        vkd3d = json.loads((port.NATIVE / "build/vkd3d/receipt.json").read_text())
+        licenses += [port.NATIVE / name for name in vkd3d.get("licenses", [])
+                     if (port.NATIVE / name).is_file()]
+        ndk_notice = port.android_ndk() / "NOTICE"
+        if ndk_notice.is_file():
+            licenses.append(ndk_notice)
         built = {"sha256": hashlib.sha256(data).hexdigest()}
     else:
         runtime, pinned, licenses = native_dependencies()
@@ -331,7 +345,7 @@ def main():
                "version_name": version_name, "version_code": version_code(version_name),
                "signing": signing, "signer_certificate_sha256": signed_sha,
                "renderers": [m["id"] for m in port.port_spec().get("renderers", {}).get("modes", [])],
-               "audio": "none yet (64-bit host)" if args.host64 else "OpenAL Soft / Oboe AAudio",
+               "audio": "WASAPI over AAudio (64-bit host)" if args.host64 else "OpenAL Soft / Oboe AAudio",
                "launcher": {"package": prepared["package"], "commit": port_launcher.git_commit(LAUNCHER),
                             "probe_sha256": probe_sha},
                "gameplay": "NOT YET VERIFIED"}
