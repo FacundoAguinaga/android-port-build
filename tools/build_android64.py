@@ -125,6 +125,8 @@ def main():
         tasks.append((HOST / "host" / name, gl_flags))
     if (ROOT / "android/game/shader_pairs.c").is_file():   # the game's shipped prelink manifest (shader_pairs.py)
         tasks.append((ROOT / "android/game/shader_pairs.c", gl_flags))
+    if (ROOT / "android/game/game.c").is_file():           # the game layer's hooks (port_game_frame, port_game_boot)
+        tasks.append((ROOT / "android/game/game.c", host_flags))
 
     mojo_flags = common + ["-w", "-DMOJOSHADER_FLIP_RENDERTARGET", "-DMOJOSHADER_DEPTH_CLIPPING",
         "-DSUPPORT_PROFILE_HLSL=0", "-DSUPPORT_PROFILE_ARB1=0", "-DSUPPORT_PROFILE_ARB1_NV=0",
