@@ -135,7 +135,7 @@ def main():
 
     host_inputs = b"".join(p.read_bytes() for p in sorted((HOST / "host").glob("host64*.[ch]")) +
                            sorted((HOST / "host").glob("guest_*.h")) + sorted((HOST / "host").glob("d3d9_*.h")) +
-                           sorted((HOST / "host").glob("d3d9_*.inc")) + [HOST / "host/input.h"] + sorted((ROOT / "android/game").glob("*.h")) +
+                           sorted((HOST / "host").glob("d3d9_*.inc")) + [HOST / "host/input.h", HOST / "host/zipmount.c"] + sorted((ROOT / "android/game").glob("*.h")) +
                            [generated / "modules64.inc", NATIVE / "build/dxvk/guest_slots64.inc"])
     # Every source includes the lifter's CPU header, whose inline helpers end up in each object.
     cpu_inputs = b"".join(p.read_bytes() for p in sorted(CPU64.glob("*.h")))
