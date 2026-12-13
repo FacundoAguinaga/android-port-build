@@ -32,6 +32,11 @@ HOST = port.HOST
 NATIVE = port.NATIVE
 CPU64 = port.LIFTER / "reference/pcrecomp/runtime/recomp64_cpu"
 TARGET = "--target=aarch64-linux-android29"
+D3D9_GL_SOURCES = ["host64_d3d9gl.c", "d3d9_device.c", "d3d9_resource.c", "d3d9_shader.c", "d3d9_gl.c", "d3d9_ff.c",
+                   "d3d9_format.c", "d3d9_texel.c", "d3d9_thread.c"]
+MOJO_SOURCES = ["mojoshader.c", "mojoshader_common.c", "mojoshader_assembler.c", "mojoshader_preprocessor.c",
+                "mojoshader_lexer.c", "profiles/mojoshader_profile_common.c", "profiles/mojoshader_profile_glsl.c",
+                "profiles/mojoshader_profile_d3d.c", "profiles/mojoshader_profile_bytecode.c"]
 
 
 def module_ids(generated):
@@ -112,9 +117,25 @@ def main():
     tasks.append((HOST / "host/host64_android.c", host_flags))
     tasks.append((HOST / "host/hlsl_vkd3d.c", host_flags + ["-I" + str(NATIVE / "reference/vkd3d/include"),
                                                            "-I" + str(HOST / "runtime")]))
+    # Direct3D 9 on OpenGL ES (the gles renderer): the D3D9 files the 32-bit host uses, over the 64-bit ABI layer
+    # (host64_d3d9gl.c), and MojoShader.
+    mojo_include = ["-I" + str(HOST / "runtime"), "-I" + str(HOST / "reference/mojoshader")]   # mojoshader_version.h
+    gl_flags = host_flags + mojo_include + ["-DVOID_D3D9_HOST64", "-Wno-unused-but-set-variable"]
+    for name in D3D9_GL_SOURCES:
+        tasks.append((HOST / "host" / name, gl_flags))
+    if (ROOT / "android/game/shader_pairs.c").is_file():   # the game's shipped prelink manifest (shader_pairs.py)
+        tasks.append((ROOT / "android/game/shader_pairs.c", gl_flags))
+
+    mojo_flags = common + ["-w", "-DMOJOSHADER_FLIP_RENDERTARGET", "-DMOJOSHADER_DEPTH_CLIPPING",
+        "-DSUPPORT_PROFILE_HLSL=0", "-DSUPPORT_PROFILE_ARB1=0", "-DSUPPORT_PROFILE_ARB1_NV=0",
+        "-DSUPPORT_PROFILE_METAL=0", "-DSUPPORT_PROFILE_SPIRV=0", "-DSUPPORT_PROFILE_GLSPIRV=0",
+        "-DSUPPORT_PROFILE_GLSL120=0"] + mojo_include
+    for name in MOJO_SOURCES:
+        tasks.append((HOST / "reference/mojoshader" / name, mojo_flags))
 
     host_inputs = b"".join(p.read_bytes() for p in sorted((HOST / "host").glob("host64*.[ch]")) +
-                           sorted((HOST / "host").glob("guest_*.h")) + sorted((ROOT / "android/game").glob("*.h")) +
+                           sorted((HOST / "host").glob("guest_*.h")) + sorted((HOST / "host").glob("d3d9_*.h")) +
+                           sorted((HOST / "host").glob("d3d9_*.inc")) + [HOST / "host/input.h"] + sorted((ROOT / "android/game").glob("*.h")) +
                            [generated / "modules64.inc", NATIVE / "build/dxvk/guest_slots64.inc"])
     # Every source includes the lifter's CPU header, whose inline helpers end up in each object.
     cpu_inputs = b"".join(p.read_bytes() for p in sorted(CPU64.glob("*.h")))
@@ -155,7 +176,7 @@ def main():
     response.write_text("\n".join('"' + p.as_posix() + '"' for p in sorted(objects)))
     libcxx = ndk / "toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
     subprocess.run([str(clang), TARGET, "-shared", "-Wl,-z,defs", "-Wl,-z,max-page-size=16384", "@" + str(response),
-                    "-o", str(out), "-lm", "-ldl", "-llog", "-landroid", "-laaudio",
+                    "-o", str(out), "-lm", "-ldl", "-llog", "-landroid", "-laaudio", "-lEGL", "-lGLESv3",
                     str(NATIVE / "build/dxvk/libport_dxvk.a"), str(NATIVE / "build/vkd3d/libvkd3d_shader.a"),
                     "-Wl,--exclude-libs,libvkd3d_shader.a", str(libcxx)], cwd=ROOT, check=True)
     print(f"built {out} ({out.stat().st_size} bytes) from {len(tasks)} sources, {cached} cached")
