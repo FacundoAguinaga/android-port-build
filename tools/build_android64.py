@@ -125,6 +125,8 @@ def main():
         tasks.append((HOST / "host" / name, gl_flags))
     if (ROOT / "android/game/shader_pairs.c").is_file():   # the game's shipped prelink manifest (shader_pairs.py)
         tasks.append((ROOT / "android/game/shader_pairs.c", gl_flags))
+    if (ROOT / "android/game/game.c").is_file():           # the game layer's hooks (port_game_frame, port_game_boot)
+        tasks.append((ROOT / "android/game/game.c", host_flags))
 
     mojo_flags = common + ["-w", "-DMOJOSHADER_FLIP_RENDERTARGET", "-DMOJOSHADER_DEPTH_CLIPPING",
         "-DSUPPORT_PROFILE_HLSL=0", "-DSUPPORT_PROFILE_ARB1=0", "-DSUPPORT_PROFILE_ARB1_NV=0",
@@ -135,7 +137,7 @@ def main():
 
     host_inputs = b"".join(p.read_bytes() for p in sorted((HOST / "host").glob("host64*.[ch]")) +
                            sorted((HOST / "host").glob("guest_*.h")) + sorted((HOST / "host").glob("d3d9_*.h")) +
-                           sorted((HOST / "host").glob("d3d9_*.inc")) + [HOST / "host/input.h"] + sorted((ROOT / "android/game").glob("*.h")) +
+                           sorted((HOST / "host").glob("d3d9_*.inc")) + [HOST / "host/input.h", HOST / "host/zipmount.c"] + sorted((ROOT / "android/game").glob("*.h")) +
                            [generated / "modules64.inc", NATIVE / "build/dxvk/guest_slots64.inc"])
     # Every source includes the lifter's CPU header, whose inline helpers end up in each object.
     cpu_inputs = b"".join(p.read_bytes() for p in sorted(CPU64.glob("*.h")))

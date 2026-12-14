@@ -58,9 +58,8 @@ def optnone_giants(text, limit):
             text = text[:begin] + "__attribute__((optnone, noinline)) " + text[begin:]
         else:
             name = text[begin + 5:begin + 17]
-            # Multiline, so split_giants below keeps it with the rest: a stub
-            # the chunk starts with would otherwise land in the shared prelude
-            # and be compiled (and linked) twice.
+            # On lines of its own, so split_giants's GIANT_OR_BODY finds it: a one-line stub at the start of a
+            # source would fall into the prelude, which goes to both halves, and be compiled and linked twice.
             text = (text[:begin] + "void " + name + "(void) {\n    void_lift_trap(0x" + name[4:] + "u, "
                     "\"junk body: data decoded as code (tools/build_android.py JUNK_TRAP)\");\n}\n\n" + text[end:])
     return text, len(marked), len(stubbed)
