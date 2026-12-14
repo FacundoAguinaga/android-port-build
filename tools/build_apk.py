@@ -270,7 +270,8 @@ def main():
                              ("pcrecomp-license.txt", port.LIFTER / "reference/pcrecomp/LICENSE"),
                              ("mojoshader-license.txt", port.HOST / "reference/mojoshader/LICENSE.txt"),
                              ("x87-attribution.md", port.HOST / "reference/homm5/x87-attribution/README.md"),
-                             ("fsr1-license.txt", port.HOST / "reference/fsr1/FSR1-MIT.txt")):
+                             ("fsr1-license.txt", port.HOST / "reference/fsr1/FSR1-MIT.txt"),
+                             ("sgsr1-license.txt", port.HOST / "reference/sgsr1/SGSR1-BSD3.txt")):
             if source.is_file():
                 shutil.copy2(source, assets / name)
         native_licenses = assets / "native-licenses"
